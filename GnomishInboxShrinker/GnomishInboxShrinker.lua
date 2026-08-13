@@ -299,11 +299,11 @@ function BetterInbox:SetupGUI()
 		elseif wasRead then
 			self.subject:SetTextColor(0.75,0.75,0.75)
 			self.sender:SetTextColor(0.75,0.75,0.75)
-			SetDesaturation(self.icon, 1)
+			self.icon:SetDesaturation(1)
 		else
 			self.subject:SetTextColor(ExpandColor(NORMAL_FONT_COLOR))
 			self.sender:SetTextColor(ExpandColor(HIGHLIGHT_FONT_COLOR))
-			SetDesaturation(self.icon, nil)
+			self.icon:SetDesaturation(0)
 		end
 
 		if GameTooltip:IsOwned(self) then OnEnter(self) end
