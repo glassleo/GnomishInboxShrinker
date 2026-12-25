@@ -172,7 +172,7 @@ function BetterInbox:SetupGUI()
 	local f = CreateFrame("Frame", nil, InboxFrame)
 	f:Hide()
 	f:SetPoint("TOPLEFT", 7, -61)
-	f:SetPoint("BOTTOMRIGHT", -55, 94)
+	f:SetPoint("BOTTOMRIGHT", -13, 94) -- Keep the scrollbar inside the inbox border.
 
 
 	local scroll = ns.tekScrollBar(f, 2, 9)
