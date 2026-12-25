@@ -155,9 +155,8 @@ local rows = {}
 function BetterInbox:UpdateInboxScroll()
 	if self.scroll then
 		local numitems = GetInboxNumItems()
+		self.scroll:SetItemCount(numitems)
 		local offset = self.scroll:GetValue()
-
-		self.scroll:SetMinMaxValues(0, math.max(0, numitems-NUMROWS))
 
 		for i,row in pairs(rows) do
 			local index = i + offset
@@ -176,7 +175,7 @@ function BetterInbox:SetupGUI()
 	f:SetHeight(NUMROWS * ROW_HEIGHT) -- Match the full height of the visible mail rows.
 
 
-	local scroll = ns.tekScrollBar(f, 2, 9)
+	local scroll = ns.tekScrollBar(f, 2, 9, NUMROWS)
 	self.scroll = scroll
 	function scroll.OnValueChanged(self, value)
 		BetterInbox:UpdateInboxScroll()
@@ -363,7 +362,7 @@ function BetterInbox:SetupGUI()
 		rows[i] = row
 	end
 
-	scroll:SetMinMaxValues(0, GetInboxNumItems())
+	scroll:SetItemCount(GetInboxNumItems())
 	scroll:SetValue(0)
 
 	self.inboxList = f
