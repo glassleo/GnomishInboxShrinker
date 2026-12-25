@@ -23,7 +23,7 @@
 
 local myname, ns = ...
 
-local ICONSIZE, NUMROWS = 17, 16
+local ICONSIZE, NUMROWS, ROW_HEIGHT = 17, 16, 20
 
 local BetterInbox = LibStub("AceAddon-3.0"):NewAddon(myname, "AceEvent-3.0", "AceHook-3.0", "AceTimer-3.0")
 
@@ -172,7 +172,8 @@ function BetterInbox:SetupGUI()
 	local f = CreateFrame("Frame", nil, InboxFrame)
 	f:Hide()
 	f:SetPoint("TOPLEFT", 7, -61)
-	f:SetPoint("BOTTOMRIGHT", -13, 94) -- Keep the scrollbar inside the inbox border.
+	f:SetPoint("TOPRIGHT", -13, -61)
+	f:SetHeight(NUMROWS * ROW_HEIGHT) -- Match the full height of the visible mail rows.
 
 
 	local scroll = ns.tekScrollBar(f, 2, 9)
@@ -316,7 +317,7 @@ function BetterInbox:SetupGUI()
 
 	for i=1,NUMROWS do
 		local row = CreateFrame("CheckButton", nil, f)
-		row:SetHeight(20)
+		row:SetHeight(ROW_HEIGHT)
 
 		row:SetHighlightTexture("Interface\\HelpFrame\\HelpFrameButton-Highlight")
 		row:GetHighlightTexture():SetTexCoord(0, 1, 0, 0.578125)
