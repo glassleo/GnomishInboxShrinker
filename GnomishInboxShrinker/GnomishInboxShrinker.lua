@@ -23,7 +23,7 @@
 
 local myname, ns = ...
 
-local ICONSIZE, NUMROWS = 17, 16
+local ICONSIZE, NUMROWS, ROW_HEIGHT = 17, 16, 20
 
 local BetterInbox = LibStub("AceAddon-3.0"):NewAddon(myname, "AceEvent-3.0", "AceHook-3.0", "AceTimer-3.0")
 
@@ -94,33 +94,35 @@ function BetterInbox:OnEnable()
 	self:RegisterEvent("MAIL_SHOW")
 	self:RegisterEvent("MAIL_INBOX_UPDATE")
 
-	self:SecureHook("OpenMailFrame_OnHide", "MAIL_INBOX_UPDATE")
+	self:SecureHookScript(OpenMailFrame, "OnHide", "MAIL_INBOX_UPDATE")
 
 	if MailFrame:IsVisible() then self:MAIL_SHOW() end
 end
 
 
-local justshown
 function BetterInbox:MAIL_SHOW()
-	-- Hide Blizzard Elements we're replacing
-	_G["MailItem1"]:Hide()
-	_G["MailItem2"]:Hide()
-	_G["MailItem3"]:Hide()
-	_G["MailItem4"]:Hide()
-	_G["MailItem5"]:Hide()
-	_G["MailItem6"]:Hide()
-	_G["MailItem7"]:Hide()
-	InboxPrevPageButton:Hide()
-	InboxNextPageButton:Hide()
+	-- Check the replacement's dependencies before hiding the default inbox.
+	if not InboxFrame.PrevPageButton or not InboxFrame.NextPageButton
+		or not InboxFrameBg or type(OpenMailFrame.Update) ~= "function" then
+		return
+	end
+	for i = 1, INBOXITEMS_TO_DISPLAY do
+		if not _G["MailItem"..i] then return end
+	end
 
 	if self.SetupGUI then self:SetupGUI() end
-	justshown = true
 	self:MAIL_INBOX_UPDATE()
-	justshown = false
+
+	for i = 1, INBOXITEMS_TO_DISPLAY do
+		_G["MailItem"..i]:Hide()
+	end
+	InboxFrame.PrevPageButton:Hide()
+	InboxFrame.NextPageButton:Hide()
+	InboxFrameBg:Hide()
+	self.inboxList:Show()
 end
 
 
-local titletext = MailFrameTitleText
 function BetterInbox:MAIL_INBOX_UPDATE()
 	-- Update title
 	local numitems, totalitems = GetInboxNumItems()
@@ -143,7 +145,7 @@ function BetterInbox:MAIL_INBOX_UPDATE()
 	elseif numitems > 0 then txt = txt .. " (".. FormatLargeNumber(numitems) .. ")" end
 	if attachments > 0 then txt = txt .. " - ".. FormatLargeNumber(attachments) .. " Items" end
 	if cash > 0 then txt = txt .. " - ".. GSC(cash) end
-	titletext:SetText(txt)
+	if InboxFrame:IsShown() then MailFrame:SetTitle(txt) end
 
 	self:UpdateInboxScroll()
 end
@@ -153,9 +155,8 @@ local rows = {}
 function BetterInbox:UpdateInboxScroll()
 	if self.scroll then
 		local numitems = GetInboxNumItems()
+		self.scroll:SetItemCount(numitems)
 		local offset = self.scroll:GetValue()
-
-		self.scroll:SetMinMaxValues(0, math.max(0, numitems-NUMROWS))
 
 		for i,row in pairs(rows) do
 			local index = i + offset
@@ -168,15 +169,13 @@ end
 
 function BetterInbox:SetupGUI()
 	local f = CreateFrame("Frame", nil, InboxFrame)
+	f:Hide()
 	f:SetPoint("TOPLEFT", 7, -61)
-	f:SetPoint("BOTTOMRIGHT", -55, 94)
+	f:SetPoint("TOPRIGHT", -13, -61)
+	f:SetHeight(NUMROWS * ROW_HEIGHT) -- Match the full height of the visible mail rows.
 
 
-	local bg = InboxFrame:GetRegions()
-	bg:Hide()
-
-
-	local scroll = ns.tekScrollBar(f, 2, 9)
+	local scroll = ns.tekScrollBar(f, 2, 9, NUMROWS)
 	self.scroll = scroll
 	function scroll.OnValueChanged(self, value)
 		BetterInbox:UpdateInboxScroll()
@@ -234,7 +233,7 @@ function BetterInbox:SetupGUI()
 		if self:GetChecked() then
 			InboxFrame.openMailID = self.index
 			OpenMailFrame.updateButtonPositions = true
-			OpenMail_Update()
+			OpenMailFrame:Update()
 			ShowUIPanel(OpenMailFrame)
 			OpenMailFrameInset:SetPoint("TOPLEFT", 4, -80)
 			PlaySound(829)
@@ -317,7 +316,7 @@ function BetterInbox:SetupGUI()
 
 	for i=1,NUMROWS do
 		local row = CreateFrame("CheckButton", nil, f)
-		row:SetHeight(20)
+		row:SetHeight(ROW_HEIGHT)
 
 		row:SetHighlightTexture("Interface\\HelpFrame\\HelpFrameButton-Highlight")
 		row:GetHighlightTexture():SetTexCoord(0, 1, 0, 0.578125)
@@ -363,8 +362,9 @@ function BetterInbox:SetupGUI()
 		rows[i] = row
 	end
 
-	scroll:SetMinMaxValues(0, GetInboxNumItems())
+	scroll:SetItemCount(GetInboxNumItems())
 	scroll:SetValue(0)
 
+	self.inboxList = f
 	self.SetupGUI = nil
 end

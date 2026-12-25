@@ -1,9 +1,9 @@
-## Interface: 120100
+## Interface: 120107
 
 ## Author: Ammo, updated and maintained by Leo
 ## Title: Gnomish Inbox Shrinker
 ## Notes: A simple, scrolling inbox
-## Version: 12.1
+## Version: 12.1.7
 ## X-Credits: Ammo's BetterInbox
 ## X-Icon: Interface\Icons\inv_misc_molle
 ## IconTexture: 463542
