@@ -4,7 +4,7 @@ This is an updated version of [Gnomish Inbox Shrinker](https://github.com/TekNoL
 
 Gnomish Inbox Shrinker replaces the default inbox UI with a minimalistic, scrolling list that gives you a much better overview and no paging. It also works well with other mailbox addons, such as Postal and Favorite Contacts.
 
-![A Shrunken Inbox](https://i.imgur.com/UMHze56.png)
+<img width="413" height="551" alt="A Shrunken Inbox" src="https://github.com/user-attachments/assets/10c2d534-359f-48c6-a576-97f46f587183" />
 
 Releases can be downloaded from:
 
