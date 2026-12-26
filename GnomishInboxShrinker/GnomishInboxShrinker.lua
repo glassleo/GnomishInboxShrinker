@@ -17,9 +17,9 @@ local L = LibStub("AceLocale-3.0"):GetLocale(myname)
 
 local return_time_fmt     = "%s"
 local delete_time_fmt     = "%s " .. CreateAtlasMarkup("services-icon-warning", 14, 14, 0, -1)
-local _,_,auction_sold    = _G.AUCTION_SOLD_MAIL_SUBJECT:find("([^:]+)")
-local _,_,auction_expired = _G.AUCTION_EXPIRED_MAIL_SUBJECT:find("([^:]+)")
-local _,_,auction_won     = _G.AUCTION_WON_MAIL_SUBJECT:find("([^:]+)")
+local _,_,auction_sold    = (_G.AUCTION_SOLD_MAIL_SUBJECT or ""):find("([^:]+)")
+local _,_,auction_expired = (_G.AUCTION_EXPIRED_MAIL_SUBJECT or ""):find("([^:]+)")
+local _,_,auction_won     = (_G.AUCTION_WON_MAIL_SUBJECT or ""):find("([^:]+)")
 
 local coin_gold, coin_silver, coin_copper = CreateAtlasMarkup("auctionhouse-icon-coin-gold"), CreateAtlasMarkup("auctionhouse-icon-coin-silver"), CreateAtlasMarkup("auctionhouse-icon-coin-copper")
 local icon_ah = CreateAtlasMarkup("Auctioneer", 20, 20)
@@ -77,36 +77,105 @@ local function GetMailIcon(index)
 end
 
 
+-- Everything the replacement needs from Blizzard's UI, as dotted global names.
+local REQUIRED = {
+	["function"] = {
+		"AutoLootMailItem", "FormatLargeNumber", "GameTooltip.SetInboxItem", "GameTooltip_AddMoneyLine",
+		"GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink", "GetInboxNumItems", "GetMoney",
+		"HideUIPanel", "InboxFrame.Update", "IsModifiedClick", "MailFrame.SetTitle",
+		"OpenMailFrame.SetPortraitToAsset", "OpenMailFrame.Update", "PlaySound", "ShowUIPanel",
+	},
+	["number"] = {"ATTACHMENTS_MAX_RECEIVE", "INBOXITEMS_TO_DISPLAY"},
+	["string"] = {
+		"AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_SOLD_MAIL_SUBJECT", "AUCTION_WON_MAIL_SUBJECT",
+		"COD_AMOUNT", "INBOX", "MAIL_MULTIPLE_ITEMS", "ScrollBarMixin.Event.OnScroll",
+	},
+	["table"] = {
+		"HIGHLIGHT_FONT_COLOR", "InboxFrame.NextPageButton", "InboxFrame.PrevPageButton", "InboxFrameBg",
+		"NORMAL_FONT_COLOR", "OpenMailFrameInset",
+	},
+}
+
+
+local function FindGlobal(path)
+	local value = _G
+	for key in path:gmatch("[^.]+") do
+		if type(value) ~= "table" then return nil end
+		value = value[key]
+	end
+	return value
+end
+
+
+-- Returns the name of the first thing that is missing, or nil if all is well.
+local function FindMissing()
+	for expected, paths in pairs(REQUIRED) do
+		for _, path in ipairs(paths) do
+			if type(FindGlobal(path)) ~= expected then return path end
+		end
+	end
+	for i = 1, INBOXITEMS_TO_DISPLAY do
+		if not _G["MailItem"..i] then return "MailItem"..i end
+	end
+end
+
+
 function BetterInbox:OnEnable()
 	self:RegisterEvent("MAIL_SHOW")
-	self:RegisterEvent("MAIL_INBOX_UPDATE")
 
-	self:SecureHookScript(OpenMailFrame, "OnHide", "MAIL_INBOX_UPDATE")
-
-	if MailFrame:IsVisible() then self:MAIL_SHOW() end
+	if MailFrame and MailFrame:IsVisible() then self:MAIL_SHOW() end
 end
 
 
 function BetterInbox:MAIL_SHOW()
-	-- Check the replacement's dependencies before hiding the default inbox.
-	if not InboxFrame.PrevPageButton or not InboxFrame.NextPageButton
-		or not InboxFrameBg or type(OpenMailFrame.Update) ~= "function" then
-		return
-	end
-	for i = 1, INBOXITEMS_TO_DISPLAY do
-		if not _G["MailItem"..i] then return end
-	end
+	if self.SetupGUI and not self:Activate() then return end
 
-	if self.SetupGUI then self:SetupGUI() end
 	self:MAIL_INBOX_UPDATE()
+	self:HideDefaultInbox()
+	self.inboxList:Show()
+end
 
+
+-- Build the replacement. If that isn't possible, leave the default inbox alone.
+function BetterInbox:Activate()
+	local missing = FindMissing()
+	if not missing then
+		-- Errors still reach the error handler, so they can be reported.
+		local ok = xpcall(function()
+			self:SetupGUI()
+			self:MAIL_INBOX_UPDATE()
+		end, geterrorhandler())
+		if ok then
+			self:RegisterEvent("MAIL_INBOX_UPDATE")
+			self:SecureHookScript(OpenMailFrame, "OnHide", "MAIL_INBOX_UPDATE")
+			self.SetupGUI = nil
+			return true
+		end
+	end
+
+	self:UnhookAll()
+	self:UnregisterAllEvents()
+	print("|cff33ff99Gnomish Inbox Shrinker|r: " .. L["Using the default inbox, because this version of the game is not supported yet."]
+		.. (missing and " (" .. missing .. ")" or ""))
+end
+
+
+function BetterInbox:HideDefaultInbox()
 	for i = 1, INBOXITEMS_TO_DISPLAY do
 		_G["MailItem"..i]:Hide()
 	end
-	InboxFrame.PrevPageButton:Hide()
-	InboxFrame.NextPageButton:Hide()
 	InboxFrameBg:Hide()
-	self.inboxList:Show()
+
+	-- Blizzard shows page controls again when switching to or from gamepad mode.
+	for _, key in ipairs({"PrevPageButton", "NextPageButton", "PageTurnIndicatorLeft", "PageTurnIndicatorRight"}) do
+		local control = InboxFrame[key]
+		if control then
+			control:Hide()
+			if not self:IsHooked(control, "OnShow") then
+				self:SecureHookScript(control, "OnShow", control.Hide)
+			end
+		end
+	end
 end
 
 
@@ -364,5 +433,4 @@ function BetterInbox:SetupGUI()
 	self:SecureHook(InboxFrame, "Update", "UpdatePortrait")
 
 	self.inboxList = f
-	self.SetupGUI = nil
 end
