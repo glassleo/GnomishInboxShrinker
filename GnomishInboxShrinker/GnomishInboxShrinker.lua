@@ -7,25 +7,11 @@
 	TakeInboxItem(index, attachIndex)
 --]]
 
--- local function GetInboxNumItems() return 50, 200 end
--- local orig_GetInboxHeaderInfo = GetInboxHeaderInfo
--- local function GetInboxHeaderInfo(index)
--- 	return orig_GetInboxHeaderInfo(index % 2 + 1)
--- end
--- local function GetInboxHeaderInfo(index)
--- 	return orig_GetInboxHeaderInfo(1)
--- end
--- local function GetInboxHeaderInfo(index)
--- 	-- packageIcon, stationeryIcon, sender, subject, money, CODAmount, daysLeft, itemCount, wasRead, wasReturned, textCreated, canReply, isGM, itemQuantity
--- 	return nil, "Interface\\Icons\\INV_Scroll_03", "Alliance Auction House", "Auction successful: Rawr n stuff", 56789, 0, 29.123, nil,nil,nil, 1, nil,nil,nil
--- end
-
-
 local myname, ns = ...
 
 local ICONSIZE, NUMROWS, ROW_HEIGHT = 17, 16, 20
 
-local BetterInbox = LibStub("AceAddon-3.0"):NewAddon(myname, "AceEvent-3.0", "AceHook-3.0", "AceTimer-3.0")
+local BetterInbox = LibStub("AceAddon-3.0"):NewAddon(myname, "AceEvent-3.0", "AceHook-3.0")
 
 local L = LibStub("AceLocale-3.0"):GetLocale(myname)
 
