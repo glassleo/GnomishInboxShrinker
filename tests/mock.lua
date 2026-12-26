@@ -203,6 +203,7 @@ function Frame:SetSize(width, height) self.width, self.height = width, height en
 function Frame:SetParent(parent) self.parent = parent end
 function Frame:SetShown(shown) self.shown = shown end
 function Frame:SetTexture(texture) self.texture = texture end
+function Frame:SetTextColor(r, g, b) self.color = r .. "," .. g .. "," .. b end
 function Frame:SetDesaturation(value) self.desaturation = value end
 function Frame:SetChecked(checked) self.checked = checked end
 function Frame:GetChecked() return self.checked end

@@ -6,6 +6,7 @@ ns.defaults = {
 	rowSize = "small",
 	moneyFormat = "coins",
 	separator = "comma",
+	grayOutRead = true,
 	abbreviate = true,
 	expirationWarning = true,
 	showRealm = false,
@@ -77,6 +78,8 @@ function ns.CreateSettingsPage(onChanged)
 	end
 	AddDropdown("separator", L["Large numbers"], L["How thousands are separated in large numbers"], separators)
 
+	AddCheckbox("grayOutRead", L["Gray out read mail"],
+		L["Shows mail you have already opened in gray"])
 	AddCheckbox("abbreviate", L["Abbreviations"],
 		L["Shortens auction house and crafting order mail, such as AH for Auction House and Sold for Auction successful"])
 	AddCheckbox("expirationWarning", L["Expiration warning icon"],

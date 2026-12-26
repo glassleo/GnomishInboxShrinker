@@ -105,17 +105,18 @@ local function SetMail(self, mail)
 		ShortTime(mail.daysLeft, mail.willDelete or isAH)
 	)
 
+	local grayOut = mail.isRead and not mail.isOpen and ns.GetOption("grayOutRead")
 	if mail.isOpen then
 		self.subject:SetTextColor(1,1,1)
 		self.sender:SetTextColor(1,1,1)
-	elseif mail.isRead then
+	elseif grayOut then
 		self.subject:SetTextColor(0.75,0.75,0.75)
 		self.sender:SetTextColor(0.75,0.75,0.75)
 	else
 		self.subject:SetTextColor(ExpandColor(NORMAL_FONT_COLOR))
 		self.sender:SetTextColor(ExpandColor(HIGHLIGHT_FONT_COLOR))
 	end
-	self.icon:SetDesaturation(mail.isRead and not mail.isOpen and 1 or 0)
+	self.icon:SetDesaturation(grayOut and 1 or 0)
 end
 
 
