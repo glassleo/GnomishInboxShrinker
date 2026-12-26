@@ -26,3 +26,5 @@ L["Attachments"] = true
 -- button
 L["Open"] = true
 
+-- compatibility
+L["Using the default inbox, because this version of the game is not supported yet."] = true
