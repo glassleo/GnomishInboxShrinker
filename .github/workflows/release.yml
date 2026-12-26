@@ -1,0 +1,29 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the addon version matches the tag
+        run: |
+          version=$(sed -n 's/^## Version: //p' GnomishInboxShrinker/GnomishInboxShrinker.toc | tr -d '\r')
+          if [ "$version" != "$TAG" ]; then
+            echo "::error::The .toc version is $version, but the release tag is $TAG"
+            exit 1
+          fi
+      - name: Build the zip
+        run: git archive --format=zip -o GnomishInboxShrinker.zip HEAD GnomishInboxShrinker
+      - name: Attach the zip to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" GnomishInboxShrinker.zip --clobber
