@@ -1,29 +1,44 @@
-name: Release
+name: Package addon
 
+# Pushing a version tag such as 12.1.7.1 publishes to GitHub and CurseForge. Tags containing
+# "alpha" or "beta" are published as that release type. Running the workflow by hand only
+# builds the package, without publishing it.
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - "[0-9]*"
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  zip:
+  test:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2
+        with:
+          args: -d
+      - name: List package contents
+        run: unzip -l .release/*.zip
+
+  release:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Check that the addon version matches the tag
         run: |
-          version=$(sed -n 's/^## Version: //p' GnomishInboxShrinker/GnomishInboxShrinker.toc | tr -d '\r')
-          if [ "$version" != "$TAG" ]; then
-            echo "::error::The .toc version is $version, but the release tag is $TAG"
-            exit 1
-          fi
-      - name: Build the zip
-        run: git archive --format=zip -o GnomishInboxShrinker.zip HEAD GnomishInboxShrinker
-      - name: Attach the zip to the release
+          grep -qx "## Version: $GITHUB_REF_NAME" GnomishInboxShrinker/GnomishInboxShrinker.toc
+      - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" GnomishInboxShrinker.zip --clobber
+          CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}

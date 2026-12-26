@@ -5,6 +5,7 @@
 ## Notes: A simple, scrolling inbox
 ## Version: 12.1.7.1
 ## X-Credits: Ammo's BetterInbox
+## X-Curse-Project-ID: 582559
 ## X-Icon: Interface\Icons\inv_misc_molle
 ## IconTexture: 463542
 ## Category: User Interface
