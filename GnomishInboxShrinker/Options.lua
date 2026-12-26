@@ -8,7 +8,7 @@ ns.defaults = {
 	separator = "comma",
 	grayOutRead = true,
 	abbreviate = true,
-	expirationWarning = true,
+	returnIcon = true,
 	showRealm = false,
 }
 
@@ -82,8 +82,8 @@ function ns.CreateSettingsPage(onChanged)
 		L["Shows mail you have already opened in gray"])
 	AddCheckbox("abbreviate", L["Abbreviations"],
 		L["Shortens auction house and crafting order mail, such as AH for Auction House and Sold for Auction successful"])
-	AddCheckbox("expirationWarning", L["Expiration warning icon"],
-		L["Marks mail that is deleted, not returned to the sender, when it expires"])
+	AddCheckbox("returnIcon", L["Return icon"],
+		L["Marks mail that is returned to the sender, not deleted, when it expires"])
 	AddCheckbox("showRealm", L["Realm names"],
 		L["Shows the realm after the name of senders from other realms"])
 

@@ -25,8 +25,7 @@ function ns.GetLayout()
 	return LAYOUTS[ns.GetOption("rowSize")] or LAYOUTS[ns.defaults.rowSize]
 end
 
-local return_time_fmt     = "%s"
-local delete_time_fmt     = "%s " .. CreateAtlasMarkup("services-icon-warning", 14, 14, 0, -1)
+local icon_return = CreateAtlasMarkup("poi-traveldirections-arrow2", 14, 14, 0, -1)
 -- The start of the auction house's subjects, and what to show instead.
 local SHORT_SUBJECTS = {
 	AUCTION_SOLD_MAIL_SUBJECT = "Sold",
@@ -37,7 +36,7 @@ local SHORT_SUBJECTS = {
 local icon_ac = CreateAtlasMarkup("Professions-Crafting-Orders-Icon", 20, 20)
 
 
-local function ShortTime(days, willDelete)
+local function ShortTime(days, willReturn)
 	local timeleft
 	if days >= 1 then
 		timeleft = math.floor(days).."d"
@@ -46,10 +45,8 @@ local function ShortTime(days, willDelete)
 	else
 		timeleft = math.floor(days*24*60).."m"
 	end
-	if willDelete and ns.GetOption("expirationWarning") then
-		timeleft = format(delete_time_fmt,timeleft)
-	else
-		timeleft = format(return_time_fmt,timeleft)
+	if willReturn and ns.GetOption("returnIcon") then
+		timeleft = timeleft .. " " .. icon_return
 	end
 	return timeleft
 end
@@ -71,7 +68,7 @@ local function SetLayout(self, layout)
 end
 
 
--- mail has icon, sender, subject, money, cod, daysLeft, willDelete, isRead and isOpen.
+-- mail has icon, sender, subject, money, cod, daysLeft, willReturn, isRead and isOpen.
 local function SetMail(self, mail)
 	-- Separate realm from sender name
 	local sender, realm = mail.sender or "|cff9d9d9dUnknown|r", nil
@@ -79,7 +76,6 @@ local function SetMail(self, mail)
 		sender, realm = strsplit("-", sender, 2)
 	end
 
-	local isAH = sender:find("Auction House", 1, true)
 	local abbreviate = ns.GetOption("abbreviate")
 	if abbreviate then
 		sender = sender:gsub("Auction House", "AH"):gsub("Artisan's Consortium", icon_ac)
@@ -102,7 +98,7 @@ local function SetMail(self, mail)
 	self.money:SetMoney(mail.money > 0 and mail.money or mail.cod, mail.money <= 0)
 	self.expire:SetText(
 		(mail.daysLeft >= 1 and "|cff00ff00" or "|cffff0000")..
-		ShortTime(mail.daysLeft, mail.willDelete or isAH)
+		ShortTime(mail.daysLeft, mail.willReturn)
 	)
 
 	local grayOut = mail.isRead and not mail.isOpen and ns.GetOption("grayOutRead")

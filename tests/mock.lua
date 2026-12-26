@@ -88,6 +88,8 @@ local function new_env()
 			m.days or 12.5, m.item and 1, m.read, nil, nil, nil, m.gm
 	end
 
+	function G.InboxItemCanDelete(i) return not G.mails[i].returns end
+
 	-- Frames
 	for _, name in ipairs({"MailFrame", "InboxFrame", "InboxFrameBg", "OpenMailFrame", "OpenMailFrameInset", "GameTooltip", "UIParent"}) do
 		G.CreateFrame("Frame", name)

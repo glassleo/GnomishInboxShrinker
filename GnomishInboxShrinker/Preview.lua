@@ -22,7 +22,7 @@ local MAILS = {
 	{
 		icon = "Interface\\Icons\\INV_Potion_54", sender = "Jaina-Proudmoore",
 		subject = "The potions you asked for, and a few extra",
-		money = 0, cod = 25075, daysLeft = 2.5,
+		money = 0, cod = 25075, daysLeft = 2.5, willReturn = true,
 	},
 	{
 		icon = "Interface\\Icons\\INV_Letter_15", sender = "Thrall",
