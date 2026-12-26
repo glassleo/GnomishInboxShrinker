@@ -79,19 +79,22 @@ local function SetMail(self, mail)
 		sender, realm = strsplit("-", sender, 2)
 	end
 
-	local count
-	sender, count = sender:gsub("Auction House", "AH")
-	local isAH = count > 0
-	sender = sender:gsub("Artisan's Consortium", icon_ac)
+	local isAH = sender:find("Auction House", 1, true)
+	local abbreviate = ns.GetOption("abbreviate")
+	if abbreviate then
+		sender = sender:gsub("Auction House", "AH"):gsub("Artisan's Consortium", icon_ac)
+	end
 	if ns.GetOption("showRealm") and (realm or "") ~= "" then
 		sender = sender .. "|cff9d9d9d-" .. realm .. "|r"
 	end
 	self.sender:SetText(sender)
 
 	local subject = mail.subject
-	for name, short in pairs(SHORT_SUBJECTS) do
-		local start = _G[name] and _G[name]:match("[^:]+")
-		if start then subject = subject:gsub(start, short) end
+	if abbreviate then
+		for name, short in pairs(SHORT_SUBJECTS) do
+			local start = _G[name] and _G[name]:match("[^:]+")
+			if start then subject = subject:gsub(start, short) end
+		end
 	end
 	self.subject:SetText(subject)
 

@@ -6,6 +6,7 @@ ns.defaults = {
 	rowSize = "small",
 	moneyFormat = "coins",
 	separator = "comma",
+	abbreviate = true,
 	expirationWarning = true,
 	showRealm = false,
 }
@@ -76,6 +77,8 @@ function ns.CreateSettingsPage(onChanged)
 	end
 	AddDropdown("separator", L["Large numbers"], L["How thousands are separated in large numbers"], separators)
 
+	AddCheckbox("abbreviate", L["Abbreviations"],
+		L["Shortens auction house and crafting order mail, such as AH for Auction House and Sold for Auction successful"])
 	AddCheckbox("expirationWarning", L["Expiration warning icon"],
 		L["Marks mail that is deleted, not returned to the sender, when it expires"])
 	AddCheckbox("showRealm", L["Realm names"],
