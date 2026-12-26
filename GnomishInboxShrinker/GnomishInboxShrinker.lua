@@ -66,13 +66,14 @@ local function ShortTime(days, willDelete)
 end
 
 
-local function SetMoneyColor(color)
-	SetMoneyFrameColor("GameTooltipMoneyFrame", color.r, color.g, color.b)
+local function ExpandColor(c)
+	return c.r, c.g, c.b
 end
 
 
-local function ExpandColor(c)
-	return c.r, c.g, c.b
+local function GetMailIcon(index)
+	local packageIcon, stationeryIcon, _, _, _, _, _, _, _, _, _, _, isGM = GetInboxHeaderInfo(index)
+	return (not isGM and packageIcon) or stationeryIcon
 end
 
 
@@ -149,6 +150,16 @@ function BetterInbox:UpdateInboxScroll()
 			if index <= numitems then row:Update(index)
 			else row:Hide() end
 		end
+		self:UpdatePortrait()
+	end
+end
+
+
+-- Show the open mail's list icon in the Open Mail window.
+function BetterInbox:UpdatePortrait()
+	local index = InboxFrame.openMailID
+	if index and index > 0 and index <= GetInboxNumItems() then
+		OpenMailFrame:SetPortraitToAsset(GetMailIcon(index))
 	end
 end
 
@@ -196,10 +207,8 @@ function BetterInbox:SetupGUI()
 
 		if self.cod then
 			if self.hasItem then GameTooltip:AddLine(" ") end
-			GameTooltip:AddLine(COD_AMOUNT, "", 1, 1, 1)
-			SetTooltipMoney(GameTooltip, self.cod)
-			if self.cod > GetMoney() then SetMoneyColor(RED_FONT_COLOR)
-			else SetMoneyColor(HIGHLIGHT_FONT_COLOR) end
+			GameTooltip:AddLine(COD_AMOUNT)
+			GameTooltip_AddMoneyLine(GameTooltip, self.cod, self.cod > GetMoney())
 		end
 
 		GameTooltip:Show()
@@ -207,7 +216,6 @@ function BetterInbox:SetupGUI()
 
 	local function OnLeave()
 		GameTooltip:Hide()
-		SetMoneyColor(HIGHLIGHT_FONT_COLOR)
 	end
 
 	local function OnClick(self, ...)
@@ -247,7 +255,7 @@ function BetterInbox:SetupGUI()
 		subject = subject:gsub(auction_won, "Won")
 
 		self.subject:SetText(subject)
-		self.icon:SetTexture((not isGM and packageIcon) or stationeryIcon)
+		self.icon:SetTexture(GetMailIcon(i))
 		local sender, isAH = (sender or "|cff9d9d9dUnknown|r"):gsub("Auction House", "AH")
 		sender = sender:gsub("Artisan's Consortium", icon_ac)
 		isAH = isAH > 0
@@ -268,12 +276,12 @@ function BetterInbox:SetupGUI()
 
 		self.hasItem = itemCount
 		self.itemCount = itemCount
+		self.cod = CODAmount > 0 and CODAmount or nil
 
 		-- SetItemButtonCount(button, itemQuantity)
 
 		if InboxFrame.openMailID == i then
 			self:SetChecked(true)
-			--SetPortraitToTexture(OpenMailFrameIcon, stationeryIcon)
 		else
 			self:SetChecked(false)
 		end
@@ -281,6 +289,7 @@ function BetterInbox:SetupGUI()
 		if InboxFrame.openMailID == i then
 			self.subject:SetTextColor(1,1,1)
 			self.sender:SetTextColor(1,1,1)
+			self.icon:SetDesaturation(0)
 		elseif wasRead then
 			self.subject:SetTextColor(0.75,0.75,0.75)
 			self.sender:SetTextColor(0.75,0.75,0.75)
@@ -350,6 +359,9 @@ function BetterInbox:SetupGUI()
 
 	scroll:SetItemCount(GetInboxNumItems())
 	scroll:SetValue(0)
+
+	-- The default inbox sets the portrait to the stationery icon when it updates.
+	self:SecureHook(InboxFrame, "Update", "UpdatePortrait")
 
 	self.inboxList = f
 	self.SetupGUI = nil
