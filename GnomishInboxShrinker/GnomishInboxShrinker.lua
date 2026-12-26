@@ -24,7 +24,8 @@ local REQUIRED = {
 	["function"] = {
 		"AutoLootMailItem", "BreakUpLargeNumbers", "GameTooltip.SetInboxItem", "GameTooltip_AddMoneyLine",
 		"GetCVarBool", "GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink", "GetInboxNumItems",
-		"GetMoney", "GetMoneyString", "HideUIPanel", "InboxFrame.Update", "IsModifiedClick", "MailFrame.SetTitle",
+		"GetMoney", "GetMoneyString", "HideUIPanel", "InboxFrame.Update", "InboxItemCanDelete",
+		"IsModifiedClick", "MailFrame.SetTitle",
 		"OpenMailFrame.SetPortraitToAsset", "OpenMailFrame.Update", "PlaySound", "ShowUIPanel",
 	},
 	["number"] = {"ATTACHMENTS_MAX_RECEIVE", "INBOXITEMS_TO_DISPLAY"},
@@ -270,8 +271,7 @@ function BetterInbox:SetupGUI()
 	end
 
 	local function Update(self, i)
-		local _, _, sender, subject, money, CODAmount, daysLeft, itemCount, wasRead, wasReturned,
-			_, _, isGM = GetInboxHeaderInfo(i)
+		local _, _, sender, subject, money, CODAmount, daysLeft, itemCount, wasRead = GetInboxHeaderInfo(i)
 		local isOpen = InboxFrame.openMailID == i
 
 		self.index = i
@@ -282,7 +282,7 @@ function BetterInbox:SetupGUI()
 		self:SetChecked(isOpen)
 		self:SetMail({
 			icon = GetMailIcon(i), sender = sender, subject = subject, money = money, cod = CODAmount,
-			daysLeft = daysLeft, willDelete = wasReturned or isGM, isRead = wasRead, isOpen = isOpen,
+			daysLeft = daysLeft, willReturn = not InboxItemCanDelete(i), isRead = wasRead, isOpen = isOpen,
 		})
 
 		if GameTooltip:IsOwned(self) then OnEnter(self) end
