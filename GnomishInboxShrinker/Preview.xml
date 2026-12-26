@@ -1,0 +1,16 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<!-- Holds the preview on the settings page. It has to be an EventFrame, so the page
+	     updates its scrolling when the height changes. -->
+	<EventFrame name="GnomishInboxShrinkerPreviewTemplate" virtual="true">
+		<Size x="280" y="96"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Label" inherits="GameFontNormalSmall" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="52" y="-5"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+	</EventFrame>
+</Ui>

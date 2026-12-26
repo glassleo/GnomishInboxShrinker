@@ -9,67 +9,9 @@
 
 local myname, ns = ...
 
-local ICONSIZE, NUMROWS, ROW_HEIGHT = 17, 16, 20
-
 local BetterInbox = LibStub("AceAddon-3.0"):NewAddon(myname, "AceEvent-3.0", "AceHook-3.0")
 
 local L = LibStub("AceLocale-3.0"):GetLocale(myname)
-
-local return_time_fmt     = "%s"
-local delete_time_fmt     = "%s " .. CreateAtlasMarkup("services-icon-warning", 14, 14, 0, -1)
-local _,_,auction_sold    = (_G.AUCTION_SOLD_MAIL_SUBJECT or ""):find("([^:]+)")
-local _,_,auction_expired = (_G.AUCTION_EXPIRED_MAIL_SUBJECT or ""):find("([^:]+)")
-local _,_,auction_won     = (_G.AUCTION_WON_MAIL_SUBJECT or ""):find("([^:]+)")
-
-local coin_gold, coin_silver, coin_copper = CreateAtlasMarkup("auctionhouse-icon-coin-gold"), CreateAtlasMarkup("auctionhouse-icon-coin-silver"), CreateAtlasMarkup("auctionhouse-icon-coin-copper")
-local icon_ah = CreateAtlasMarkup("Auctioneer", 20, 20)
-local icon_ac = CreateAtlasMarkup("Professions-Crafting-Orders-Icon", 20, 20)
-
-local function GSC(money)
-	if not money then return end
-	if money < 100 then
-        money = money .. " " .. coin_copper
-    elseif money < 10000 then
-        local copper = money % 100
-        money = floor(money / 100) .. " " .. coin_silver
-        if copper > 0 then
-            money = money .. "  " .. copper .. " " .. coin_copper
-        end
-    elseif money < 1000000 then
-        local silver = floor((money % 10000) / 100)
-        money = floor(money / 100 / 100) .. " " .. coin_gold
-        if silver > 0 then
-            money = money .. "  " .. silver .. " " .. coin_silver
-        end
-    else
-        money = FormatLargeNumber(floor(money / 100 / 100)) .. " " .. coin_gold
-    end
-    return money
-end
-
-
-local function ShortTime(days, willDelete)
-	local timeleft
-	if days >= 1 then
-		timeleft = math.floor(days).."d"
-	elseif (days*24) >= 1 then
-		timeleft = string.format("%.1fh", days*24)
-	else
-		timeleft = math.floor(days*24*60).."m"
-	end
-	if willDelete then
-		timeleft = format(delete_time_fmt,timeleft)
-	else
-		timeleft = format(return_time_fmt,timeleft)
-	end
-	return timeleft
-end
-
-
-local function ExpandColor(c)
-	return c.r, c.g, c.b
-end
-
 
 local function GetMailIcon(index)
 	local packageIcon, stationeryIcon, _, _, _, _, _, _, _, _, _, _, isGM = GetInboxHeaderInfo(index)
@@ -80,9 +22,9 @@ end
 -- Everything the replacement needs from Blizzard's UI, as dotted global names.
 local REQUIRED = {
 	["function"] = {
-		"AutoLootMailItem", "FormatLargeNumber", "GameTooltip.SetInboxItem", "GameTooltip_AddMoneyLine",
-		"GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink", "GetInboxNumItems", "GetMoney",
-		"HideUIPanel", "InboxFrame.Update", "IsModifiedClick", "MailFrame.SetTitle",
+		"AutoLootMailItem", "BreakUpLargeNumbers", "GameTooltip.SetInboxItem", "GameTooltip_AddMoneyLine",
+		"GetCVarBool", "GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink", "GetInboxNumItems",
+		"GetMoney", "GetMoneyString", "HideUIPanel", "InboxFrame.Update", "IsModifiedClick", "MailFrame.SetTitle",
 		"OpenMailFrame.SetPortraitToAsset", "OpenMailFrame.Update", "PlaySound", "ShowUIPanel",
 	},
 	["number"] = {"ATTACHMENTS_MAX_RECEIVE", "INBOXITEMS_TO_DISPLAY"},
@@ -117,6 +59,17 @@ local function FindMissing()
 	for i = 1, INBOXITEMS_TO_DISPLAY do
 		if not _G["MailItem"..i] then return "MailItem"..i end
 	end
+end
+
+
+function BetterInbox:OnInitialize()
+	-- The inbox works with the default options if this fails.
+	xpcall(ns.CreateSettingsPage, geterrorhandler(), function()
+		if self.inboxList then
+			self:ApplyLayout()
+			self:MAIL_INBOX_UPDATE()
+		end
+	end)
 end
 
 
@@ -197,10 +150,10 @@ function BetterInbox:MAIL_INBOX_UPDATE()
 
 	local txt = INBOX
 	if totalitems > numitems then
-		txt = txt .. " (".. FormatLargeNumber(numitems) .. "/".. FormatLargeNumber(totalitems) .. ")"
-	elseif numitems > 0 then txt = txt .. " (".. FormatLargeNumber(numitems) .. ")" end
-	if attachments > 0 then txt = txt .. " - ".. FormatLargeNumber(attachments) .. " Items" end
-	if cash > 0 then txt = txt .. " - ".. GSC(cash) end
+		txt = txt .. " (".. ns.BreakUpNumber(numitems) .. "/".. ns.BreakUpNumber(totalitems) .. ")"
+	elseif numitems > 0 then txt = txt .. " (".. ns.BreakUpNumber(numitems) .. ")" end
+	if attachments > 0 then txt = txt .. " - ".. ns.BreakUpNumber(attachments) .. " Items" end
+	if cash > 0 then txt = txt .. " - ".. ns.GetMoneyText(cash) end
 	if InboxFrame:IsShown() then MailFrame:SetTitle(txt) end
 
 	self:UpdateInboxScroll()
@@ -214,13 +167,22 @@ function BetterInbox:UpdateInboxScroll()
 		self.scroll:SetItemCount(numitems)
 		local offset = self.scroll:GetValue()
 
-		for i,row in pairs(rows) do
+		local visible = ns.GetLayout().rows
+		for i,row in ipairs(rows) do
 			local index = i + offset
-			if index <= numitems then row:Update(index)
+			if i <= visible and index <= numitems then row:Update(index)
 			else row:Hide() end
 		end
+		ns.AlignMoney(rows)
 		self:UpdatePortrait()
 	end
+end
+
+
+function BetterInbox:ApplyLayout()
+	local layout = ns.GetLayout()
+	self.scroll:SetRows(layout.rows, layout.step)
+	for _,row in ipairs(rows) do row:SetLayout(layout) end
 end
 
 
@@ -238,10 +200,10 @@ function BetterInbox:SetupGUI()
 	f:Hide()
 	f:SetPoint("TOPLEFT", 7, -61)
 	f:SetPoint("TOPRIGHT", -13, -61)
-	f:SetHeight(NUMROWS * ROW_HEIGHT) -- Match the full height of the visible mail rows.
+	f:SetHeight(ns.LIST_HEIGHT)
 
 
-	local scroll = ns.tekScrollBar(f, 2, 9, NUMROWS)
+	local scroll = ns.tekScrollBar(f, 2)
 	self.scroll = scroll
 	function scroll.OnValueChanged(self, value)
 		BetterInbox:UpdateInboxScroll()
@@ -249,7 +211,7 @@ function BetterInbox:SetupGUI()
 
 	f:EnableMouseWheel(true)
 	f:SetScript("OnMouseWheel", function(self, val)
-		scroll:SetValue(scroll:GetValue() - val*3)
+		scroll:SetValue(scroll:GetValue() - val * ns.GetLayout().wheel)
 	end)
 
 
@@ -308,86 +270,28 @@ function BetterInbox:SetupGUI()
 	end
 
 	local function Update(self, i)
-		local packageIcon, stationeryIcon, sender, subject, money, CODAmount,
-			daysLeft, itemCount, wasRead, wasReturned, textCreated, canReply, isGM,
-			itemQuantity = GetInboxHeaderInfo(i)
-
-		-- Separate realm from sender name
-		local senderRealm = ""
-
-		if sender ~= "Great-father Winter" then
-			sender, senderRealm = strsplit("-", sender or "", 2)
-		end
-
-		subject = subject:gsub(auction_sold, "Sold")
-		subject = subject:gsub(auction_expired, "Failed")
-		subject = subject:gsub(auction_won, "Won")
-
-		self.subject:SetText(subject)
-		self.icon:SetTexture(GetMailIcon(i))
-		local sender, isAH = (sender or "|cff9d9d9dUnknown|r"):gsub("Auction House", "AH")
-		sender = sender:gsub("Artisan's Consortium", icon_ac)
-		isAH = isAH > 0
-		self.sender:SetText(sender)
-		self.money:SetText(
-			money > 0 and GSC(money)
-			or CODAmount > 0 and ("|cffff0000COD (".. GSC(CODAmount).. "|cffff0000)")
-			or ""
-		)
-
-		-- Format expiration time
-		self.expire:SetText(
-			(daysLeft >= 1 and "|cff00ff00" or "|cffff0000")..
-			ShortTime(daysLeft, (wasReturned or isGM or isAH))
-		)
+		local _, _, sender, subject, money, CODAmount, daysLeft, itemCount, wasRead, wasReturned,
+			_, _, isGM = GetInboxHeaderInfo(i)
+		local isOpen = InboxFrame.openMailID == i
 
 		self.index = i
-
 		self.hasItem = itemCount
 		self.itemCount = itemCount
 		self.cod = CODAmount > 0 and CODAmount or nil
 
-		-- SetItemButtonCount(button, itemQuantity)
-
-		if InboxFrame.openMailID == i then
-			self:SetChecked(true)
-		else
-			self:SetChecked(false)
-		end
-
-		if InboxFrame.openMailID == i then
-			self.subject:SetTextColor(1,1,1)
-			self.sender:SetTextColor(1,1,1)
-			self.icon:SetDesaturation(0)
-		elseif wasRead then
-			self.subject:SetTextColor(0.75,0.75,0.75)
-			self.sender:SetTextColor(0.75,0.75,0.75)
-			self.icon:SetDesaturation(1)
-		else
-			self.subject:SetTextColor(ExpandColor(NORMAL_FONT_COLOR))
-			self.sender:SetTextColor(ExpandColor(HIGHLIGHT_FONT_COLOR))
-			self.icon:SetDesaturation(0)
-		end
+		self:SetChecked(isOpen)
+		self:SetMail({
+			icon = GetMailIcon(i), sender = sender, subject = subject, money = money, cod = CODAmount,
+			daysLeft = daysLeft, willDelete = wasReturned or isGM, isRead = wasRead, isOpen = isOpen,
+		})
 
 		if GameTooltip:IsOwned(self) then OnEnter(self) end
 		self:Show()
 	end
 
 
-	local function cfs(parent, font)
-		return parent:CreateFontString(nil, "BACKGROUND", font)
-	end
-
-	for i=1,NUMROWS do
-		local row = CreateFrame("CheckButton", nil, f)
-		row:SetHeight(ROW_HEIGHT)
-
-		row:SetHighlightTexture("Interface\\HelpFrame\\HelpFrameButton-Highlight")
-		row:GetHighlightTexture():SetTexCoord(0, 1, 0, 0.578125)
-
-		row:SetCheckedTexture("Interface\\HelpFrame\\HelpFrameButton-Highlight")
-		row:GetCheckedTexture():SetTexCoord(0, 1, 0, 0.578125)
-		row:GetCheckedTexture():SetDrawLayer("BACKGROUND")
+	for i=1,ns.MAX_ROWS do
+		local row = ns.NewRow(f)
 
 		if i == 1 then row:SetPoint("TOPLEFT")
 		else row:SetPoint("TOPLEFT", rows[i-1], "BOTTOMLEFT") end
@@ -399,33 +303,10 @@ function BetterInbox:SetupGUI()
 		row:SetScript("OnLeave", OnLeave)
 		row.Update = Update
 
-		local icon = row:CreateTexture(nil, "ARTWORK")
-		icon:SetWidth(ICONSIZE)
-		icon:SetHeight(ICONSIZE)
-		icon:SetPoint("LEFT", 4, 0)
-		row.icon = icon
-
-		local sender = cfs(row, "GameFontHighlightSmall")
-		sender:SetPoint("LEFT", icon, "RIGHT", 6, 0)
-		row.sender = sender
-
-		local expire = cfs(row, "GameFontHighlightSmallRight")
-		expire:SetPoint("RIGHT", -4, 0)
-		row.expire = expire
-
-		local money = cfs(row, "GameFontHighlightSmall")
-		money:SetPoint("RIGHT", expire, "LEFT", -3, 0)
-		row.money = money
-
-		local subject = cfs(row, "GameFontHighlightSmall")
-		subject:SetPoint("LEFT", sender, "RIGHT", 6, 0)
-		subject:SetPoint("RIGHT", money, "LEFT", -6, 0)
-		subject:SetJustifyH("LEFT")
-		row.subject = subject
-
 		rows[i] = row
 	end
 
+	self:ApplyLayout()
 	scroll:SetItemCount(GetInboxNumItems())
 	scroll:SetValue(0)
 

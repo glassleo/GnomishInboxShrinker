@@ -62,7 +62,11 @@ local function new_env()
 
 	-- Helpers and constants
 	function G.CreateAtlasMarkup(atlas) return "<" .. atlas .. ">" end
-	function G.FormatLargeNumber(n) return tostring(n) end
+	function G.BreakUpLargeNumbers(n)
+		return (tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+	end
+	function G.GetMoneyString(n) return math.floor(n / 10000) .. "[g] " .. math.floor(n / 100) % 100 .. "[s] " .. n % 100 .. "[c]" end
+	function G.GetCVarBool(name) return name == "colorblindMode" and G.colorblind or false end
 	for _, f in ipairs({"AutoLootMailItem", "GetInboxItem", "GetInboxItemLink", "HideUIPanel", "IsModifiedClick", "PlaySound", "ShowUIPanel"}) do
 		G[f] = noop
 	end
@@ -92,7 +96,7 @@ local function new_env()
 	for _, key in ipairs({"PrevPageButton", "NextPageButton", "PageTurnIndicatorLeft", "PageTurnIndicatorRight"}) do
 		G.InboxFrame[key] = G.CreateFrame("Button")
 	end
-	G.MailFrame.shown = false
+	G.MailFrame.shown, G.MailFrame.width = false, 338
 	function G.MailFrame:SetTitle(text) self.title = text end
 	G.OpenMailFrame.Update = noop
 	function G.OpenMailFrame:SetPortraitToAsset(asset) self.portrait = asset end
@@ -100,6 +104,54 @@ local function new_env()
 	function G.InboxFrame:Update()
 		local id = self.openMailID
 		if id and id >= 1 and id <= 7 then G.OpenMailFrame:SetPortraitToAsset("stationery" .. id) end
+	end
+
+	-- Settings page. G.settings holds the settings by their key in the saved table.
+	G.settings, G.controls = {}, {}
+	G.Settings = {}
+	function G.Settings.RegisterVerticalLayoutCategory(name) return {name = name} end
+	-- The page shows its elements when it opens.
+	G.elements = {}
+	function G.Settings.RegisterInitializer(_, initializer) table.insert(G.elements, initializer) end
+	function G.Settings.CreateElementInitializer(template, data)
+		assert(type(template) == "string" and data)
+		return {}
+	end
+	function G.open_settings()
+		for _, element in ipairs(G.elements) do
+			if element.InitFrame then
+				local frame = G.CreateFrame("EventFrame")
+				frame.Label = frame:CreateFontString()
+				element:InitFrame(frame)
+				G.preview_container = frame
+			end
+		end
+	end
+	function G.CreateSettingsListSectionHeaderInitializer(name) return {name = name} end
+	function G.Settings.RegisterAddOnCategory(category) G.settings_page = category.name end
+	function G.Settings.RegisterAddOnSetting(_, variable, key, db, kind, name, default)
+		assert(type(variable) == "string" and type(name) == "string" and type(default) == kind)
+		if db[key] == nil then db[key] = default end
+		local setting = {}
+		function setting:SetValueChangedCallback(f) self.changed = f end
+		function setting:SetValue(value)
+			db[key] = value
+			self.changed(self, value)
+		end
+		G.settings[key] = setting
+		return setting
+	end
+	function G.Settings.CreateControlTextContainer()
+		local data = {}
+		return {
+			Add = function(_, value, label) table.insert(data, {value = value, label = label}) end,
+			GetData = function() return data end,
+		}
+	end
+	function G.Settings.CreateCheckbox(_, setting) table.insert(G.controls, setting) end
+	function G.Settings.CreateDropdown(_, setting, options)
+		setting.options = options()
+		table.insert(G.controls, setting)
 	end
 
 	G.tooltip = {}
@@ -140,7 +192,18 @@ function Frame:IsShown() return self.shown end
 Frame.IsVisible = Frame.IsShown
 function Frame:IsOwned() return false end
 function Frame:SetText(text) self.text = text end
+function Frame:GetStringWidth() return #(self.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") * 6 end
+function Frame:SetFontObject(font) self.font = font end
+function Frame:GetFont() return "font.ttf", 12, "" end
+function Frame:GetWidth() return self.width or 0 end
+function Frame:GetHeight() return self.height or 0 end
+function Frame:SetHeight(height) self.height = height end
+function Frame:SetWidth(width) self.width = width end
+function Frame:SetSize(width, height) self.width, self.height = width, height end
+function Frame:SetParent(parent) self.parent = parent end
+function Frame:SetShown(shown) self.shown = shown end
 function Frame:SetTexture(texture) self.texture = texture end
+function Frame:SetTextColor(r, g, b) self.color = r .. "," .. g .. "," .. b end
 function Frame:SetDesaturation(value) self.desaturation = value end
 function Frame:SetChecked(checked) self.checked = checked end
 function Frame:GetChecked() return self.checked end
@@ -183,6 +246,17 @@ return function(prepare)
 	function G.open_mailbox()
 		G.MailFrame.shown = true
 		G.fire("MAIL_SHOW")
+	end
+	-- What a row's money display says, without colors.
+	function G.money(i)
+		local money, parts = G.row(i).money, {}
+		if money.label.text ~= "" then table.insert(parts, money.label.text) end
+		if money.text.text ~= "" then table.insert(parts, money.text.text) end
+		for n, unit in ipairs({"g", "s", "c"}) do
+			local coin = money.coins[n]
+			if coin.icon.shown then table.insert(parts, coin.text.text .. "[" .. unit .. "]") end
+		end
+		return (table.concat(parts, " "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 	end
 	-- The visible list row that shows mail number i.
 	function G.row(i)
