@@ -31,13 +31,19 @@ end
 function ns.CreateSettingsPage(onChanged)
 	if type(GnomishInboxShrinkerDB) ~= "table" then GnomishInboxShrinkerDB = {} end
 
+	local UpdatePreview
+	local function OnChanged()
+		onChanged()
+		if UpdatePreview then UpdatePreview() end
+	end
+
 	local category = Settings.RegisterVerticalLayoutCategory("Gnomish Inbox Shrinker")
 
 	local function Register(key, name)
 		local default = ns.defaults[key]
 		local setting = Settings.RegisterAddOnSetting(category, myname .. "_" .. key, key,
 			GnomishInboxShrinkerDB, type(default), name, default)
-		setting:SetValueChangedCallback(onChanged)
+		setting:SetValueChangedCallback(OnChanged)
 		return setting
 	end
 
@@ -74,6 +80,9 @@ function ns.CreateSettingsPage(onChanged)
 		L["Marks mail that is deleted, not returned to the sender, when it expires"])
 	AddCheckbox("showRealm", L["Realm names"],
 		L["Shows the realm after the name of senders from other realms"])
+
+	-- The options still work if the preview fails.
+	xpcall(function() UpdatePreview = ns.AddPreview(category) end, geterrorhandler())
 
 	Settings.RegisterAddOnCategory(category)
 end

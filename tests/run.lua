@@ -177,6 +177,29 @@ test("changes the row size right away", function()
 	healthy(G)
 end)
 
+test("previews the settings", function()
+	local G = load_addon()
+	G.open_settings()
+	local preview
+	for _, f in ipairs(G.frames) do
+		if f.parent == G.preview_container then preview = f end
+	end
+	equal(preview.shown, true, "preview shown")
+	equal(preview.rows[1].subject.text, "Sold: Linen Cloth", "subject")
+	equal(preview.height, 88, "small height")
+	G.settings.rowSize:SetValue("large")
+	equal(preview.height, 168, "large height")
+	equal(G.preview_container.height, 168, "container height")
+	G.settings.moneyFormat:SetValue("labels")
+	equal(preview.rows[3].money.text.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "2g 50s 75c", "COD")
+	equal(preview.rows[3].sender.text, "Jaina", "sender")
+	G.settings.showRealm:SetValue(true)
+	equal(preview.rows[3].sender.text, "Jaina|cff9d9d9d-Proudmoore|r", "sender with realm")
+	healthy(G)
+	G.open_mailbox()
+	healthy(G)
+end)
+
 test("can hide the expiration warning icon", function()
 	local G = load_addon(function(G) G.mails = {{sender = "Alliance Auction House"}, {}} end)
 	G.open_mailbox()
@@ -206,6 +229,19 @@ test("uses saved settings", function()
 	equal(G.row(1).sender.text, "Bob|cff9d9d9d-Realm|r", "sender")
 	equal(G.GnomishInboxShrinkerDB.moneyFormat, "coins", "missing setting")
 	healthy(G)
+end)
+
+test("keeps the options if the preview fails", function()
+	local G = load_addon(function(G)
+		G.mails = {{}}
+		G.Settings.CreateElementInitializer = nil
+	end)
+	equal(#G.errors, 1, "errors")
+	equal(G.settings_page, "Gnomish Inbox Shrinker", "page")
+	G.open_mailbox()
+	G.settings.showRealm:SetValue(true)
+	equal(G.row(1).sender.text, "Bob|cff9d9d9d-Realm|r", "sender")
+	equal(#G.errors, 1, "errors")
 end)
 
 test("works without a settings page", function()

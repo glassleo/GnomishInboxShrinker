@@ -31,4 +31,7 @@ locale\enUS.lua
 
 Options.lua
 Money.lua
+Row.lua
+Preview.xml
+Preview.lua
 GnomishInboxShrinker.lua

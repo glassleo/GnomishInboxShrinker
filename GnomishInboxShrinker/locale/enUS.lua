@@ -44,3 +44,4 @@ L["Expiration warning icon"] = true
 L["Marks mail that is deleted, not returned to the sender, when it expires"] = true
 L["Realm names"] = true
 L["Shows the realm after the name of senders from other realms"] = true
+L["Preview"] = true

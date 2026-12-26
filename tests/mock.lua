@@ -110,7 +110,23 @@ local function new_env()
 	G.settings, G.controls = {}, {}
 	G.Settings = {}
 	function G.Settings.RegisterVerticalLayoutCategory(name) return {name = name} end
-	function G.Settings.RegisterInitializer(_, initializer) assert(initializer) end
+	-- The page shows its elements when it opens.
+	G.elements = {}
+	function G.Settings.RegisterInitializer(_, initializer) table.insert(G.elements, initializer) end
+	function G.Settings.CreateElementInitializer(template, data)
+		assert(type(template) == "string" and data)
+		return {}
+	end
+	function G.open_settings()
+		for _, element in ipairs(G.elements) do
+			if element.InitFrame then
+				local frame = G.CreateFrame("EventFrame")
+				frame.Label = frame:CreateFontString()
+				element:InitFrame(frame)
+				G.preview_container = frame
+			end
+		end
+	end
 	function G.CreateSettingsListSectionHeaderInitializer(name) return {name = name} end
 	function G.Settings.RegisterAddOnCategory(category) G.settings_page = category.name end
 	function G.Settings.RegisterAddOnSetting(_, variable, key, db, kind, name, default)
@@ -179,9 +195,11 @@ function Frame:SetText(text) self.text = text end
 function Frame:GetStringWidth() return #(self.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") * 6 end
 function Frame:SetFontObject(font) self.font = font end
 function Frame:GetFont() return "font.ttf", 12, "" end
+function Frame:GetHeight() return self.height or 0 end
 function Frame:SetHeight(height) self.height = height end
 function Frame:SetWidth(width) self.width = width end
 function Frame:SetSize(width, height) self.width, self.height = width, height end
+function Frame:SetParent(parent) self.parent = parent end
 function Frame:SetShown(shown) self.shown = shown end
 function Frame:SetTexture(texture) self.texture = texture end
 function Frame:SetDesaturation(value) self.desaturation = value end
