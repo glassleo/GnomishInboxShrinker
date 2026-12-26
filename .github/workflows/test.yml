@@ -1,0 +1,20 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Check syntax
+        run: find GnomishInboxShrinker -name '*.lua' -exec luac5.1 -p {} +
+      - name: Run the mock mailbox tests
+        run: lua5.1 tests/run.lua
