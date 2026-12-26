@@ -186,6 +186,7 @@ test("previews the settings", function()
 	end
 	equal(preview.shown, true, "preview shown")
 	equal(preview.rows[1].subject.text, "Sold: Linen Cloth", "subject")
+	equal(preview.width, 338, "width")
 	equal(preview.height, 88, "small height")
 	G.settings.rowSize:SetValue("large")
 	equal(preview.height, 168, "large height")

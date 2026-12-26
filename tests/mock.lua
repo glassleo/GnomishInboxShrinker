@@ -96,7 +96,7 @@ local function new_env()
 	for _, key in ipairs({"PrevPageButton", "NextPageButton", "PageTurnIndicatorLeft", "PageTurnIndicatorRight"}) do
 		G.InboxFrame[key] = G.CreateFrame("Button")
 	end
-	G.MailFrame.shown = false
+	G.MailFrame.shown, G.MailFrame.width = false, 338
 	function G.MailFrame:SetTitle(text) self.title = text end
 	G.OpenMailFrame.Update = noop
 	function G.OpenMailFrame:SetPortraitToAsset(asset) self.portrait = asset end
@@ -195,6 +195,7 @@ function Frame:SetText(text) self.text = text end
 function Frame:GetStringWidth() return #(self.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") * 6 end
 function Frame:SetFontObject(font) self.font = font end
 function Frame:GetFont() return "font.ttf", 12, "" end
+function Frame:GetWidth() return self.width or 0 end
 function Frame:GetHeight() return self.height or 0 end
 function Frame:SetHeight(height) self.height = height end
 function Frame:SetWidth(width) self.width = width end

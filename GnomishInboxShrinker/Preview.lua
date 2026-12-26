@@ -2,7 +2,7 @@ local myname, ns = ...
 
 local L = LibStub("AceLocale-3.0"):GetLocale(myname)
 
-local WIDTH, PADDING = 305, 4 -- as wide as the rows in the inbox
+local PADDING = 4
 
 local function AuctionSubject(subject, item)
 	return (subject or "%s"):format(item)
@@ -47,7 +47,7 @@ end
 -- Rows like the ones in the inbox, but with sample mails and no clicking.
 local function NewPreview()
 	local frame = CreateFrame("Frame", nil, UIParent, "InsetFrameTemplate")
-	frame:SetSize(WIDTH + PADDING * 2, 1)
+	frame:SetSize(MailFrame:GetWidth(), 1) -- as wide as the mail window
 
 	frame.rows = {}
 	for i in ipairs(MAILS) do
