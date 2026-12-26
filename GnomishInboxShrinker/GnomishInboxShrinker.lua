@@ -266,7 +266,8 @@ function BetterInbox:SetupGUI()
 
 		if InboxFrame.openMailID == i then
 			self:SetChecked(true)
-			--SetPortraitToTexture(OpenMailFrameIcon, stationeryIcon)
+			-- Blizzard only sets this for mail on the default inbox's current page.
+			OpenMailFrame:SetPortraitToAsset(stationeryIcon)
 		else
 			self:SetChecked(false)
 		end
