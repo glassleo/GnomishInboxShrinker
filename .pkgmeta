@@ -1,0 +1,13 @@
+package-as: GnomishInboxShrinker
+
+move-folders:
+  GnomishInboxShrinker/GnomishInboxShrinker: GnomishInboxShrinker
+
+ignore:
+  - README.md
+  - CHANGELOG.md
+  - tests
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
