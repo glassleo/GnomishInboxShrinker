@@ -71,6 +71,12 @@ local function ExpandColor(c)
 end
 
 
+local function GetMailIcon(index)
+	local packageIcon, stationeryIcon, _, _, _, _, _, _, _, _, _, _, isGM = GetInboxHeaderInfo(index)
+	return (not isGM and packageIcon) or stationeryIcon
+end
+
+
 function BetterInbox:OnEnable()
 	self:RegisterEvent("MAIL_SHOW")
 	self:RegisterEvent("MAIL_INBOX_UPDATE")
@@ -144,6 +150,16 @@ function BetterInbox:UpdateInboxScroll()
 			if index <= numitems then row:Update(index)
 			else row:Hide() end
 		end
+		self:UpdatePortrait()
+	end
+end
+
+
+-- Show the open mail's list icon in the Open Mail window.
+function BetterInbox:UpdatePortrait()
+	local index = InboxFrame.openMailID
+	if index and index > 0 and index <= GetInboxNumItems() then
+		OpenMailFrame:SetPortraitToAsset(GetMailIcon(index))
 	end
 end
 
@@ -239,7 +255,7 @@ function BetterInbox:SetupGUI()
 		subject = subject:gsub(auction_won, "Won")
 
 		self.subject:SetText(subject)
-		self.icon:SetTexture((not isGM and packageIcon) or stationeryIcon)
+		self.icon:SetTexture(GetMailIcon(i))
 		local sender, isAH = (sender or "|cff9d9d9dUnknown|r"):gsub("Auction House", "AH")
 		sender = sender:gsub("Artisan's Consortium", icon_ac)
 		isAH = isAH > 0
@@ -266,8 +282,6 @@ function BetterInbox:SetupGUI()
 
 		if InboxFrame.openMailID == i then
 			self:SetChecked(true)
-			-- Blizzard only sets this for mail on the default inbox's current page.
-			OpenMailFrame:SetPortraitToAsset(stationeryIcon)
 		else
 			self:SetChecked(false)
 		end
@@ -345,6 +359,9 @@ function BetterInbox:SetupGUI()
 
 	scroll:SetItemCount(GetInboxNumItems())
 	scroll:SetValue(0)
+
+	-- The default inbox sets the portrait to the stationery icon when it updates.
+	self:SecureHook(InboxFrame, "Update", "UpdatePortrait")
 
 	self.inboxList = f
 	self.SetupGUI = nil
