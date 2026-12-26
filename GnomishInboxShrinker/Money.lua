@@ -62,18 +62,17 @@ local function Labels(money)
 end
 
 
--- Rounds to whole gold, or to whole silver below 1 gold. Money you receive is
--- rounded down and money you pay is rounded up, so neither looks better than it is.
-local function Round(money, up)
-	local unit = money >= 10000 and 10000 or money >= 100 and 100 or 1
-	return (up and math.ceil or floor)(money / unit) * unit
+-- Leaves out copper from 1 gold and silver from 100 gold. What is left isn't rounded.
+local function Shorten(money)
+	local unit = money >= 1000000 and 10000 or money >= 10000 and 100 or 1
+	return money - money % unit
 end
 
 
 -- The formats with `text` are drawn as that text, the others with coins.
 local FORMATS = {
 	coins = {},
-	rounded = {round = true},
+	short = {short = true},
 	numbers = {text = Numbers},
 	labels = {text = Labels},
 }
@@ -85,9 +84,9 @@ end
 
 
 -- Returns money as text, with the coins as icons in it (or letters in colorblind mode).
-function ns.GetMoneyText(money, name, up)
+function ns.GetMoneyText(money, name)
 	local style = GetFormat(name)
-	if style.round then money = Round(money, up) end
+	if style.short then money = Shorten(money) end
 	if style.text then return style.text(money) end
 
 	-- The first number is the only one that can be large.
@@ -140,10 +139,10 @@ local function SetMoney(self, money, isCOD)
 	if money > 0 then
 		local style = GetFormat()
 		if style.text or GetCVarBool("colorblindMode") then
-			self.text:SetText(ns.GetMoneyText(money, nil, isCOD))
+			self.text:SetText(ns.GetMoneyText(money))
 			width = self.text:GetStringWidth()
 		else
-			if style.round then money = Round(money, isCOD) end
+			if style.short then money = Shorten(money) end
 			width = SetCoins(self, money)
 		end
 

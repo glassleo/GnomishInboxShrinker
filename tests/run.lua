@@ -130,33 +130,34 @@ test("adds a settings page with the defaults", function()
 	equal(#G.settings.moneyFormat.options, 4, "money formats")
 	equal(G.settings.separator.options[2].label, "1 234 567", "separator sample")
 	equal(G.GnomishInboxShrinkerDB.rowSize, "small", "row size")
-	equal(G.GnomishInboxShrinkerDB.moneyFormat, "coins", "money format")
+	equal(G.GnomishInboxShrinkerDB.moneyFormat, "short", "money format")
 	equal(G.GnomishInboxShrinkerDB.expirationWarning, true, "expiration warning")
 	equal(G.GnomishInboxShrinkerDB.showRealm, false, "realm names")
 end)
 
 test("changes the money format right away", function()
 	local G = load_addon(function(G)
-		G.mails = {{money = 1234567}, {money = 12340000}, {money = 5}, {money = 250}, {cod = 12001}, {}}
+		G.mails = {{money = 1234567}, {money = 12340000}, {money = 5}, {money = 250}, {cod = 12099}, {}, {money = 999999}}
 	end)
 	G.open_mailbox()
 	local function shows(format, expected)
 		if format then G.settings.moneyFormat:SetValue(format) end
 		for i, text in ipairs(expected) do equal(G.money(i), text, (format or "default") .. " " .. i) end
 	end
-	shows(nil, {"123[g] 45[s] 67[c]", "1,234[g]", "5[c]", "2[s] 50[c]", "COD 1[g] 20[s] 1[c]", ""})
-	shows("rounded", {"123[g]", "1,234[g]", "5[c]", "2[s]", "COD 2[g]", ""})
-	shows("numbers", {"123.45.67", "1,234", "5", "2.50", "COD 1.20.01", ""})
-	shows("labels", {"123g 45s 67c", "1,234g", "5c", "2s 50c", "COD 1g 20s 1c", ""})
+	shows(nil, {"123[g]", "1,234[g]", "5[c]", "2[s] 50[c]", "COD 1[g] 20[s]", "", "99[g] 99[s]"})
+	shows("coins", {"123[g] 45[s] 67[c]", "1,234[g]", "5[c]", "2[s] 50[c]", "COD 1[g] 20[s] 99[c]", "", "99[g] 99[s] 99[c]"})
+	shows("numbers", {"123.45.67", "1,234", "5", "2.50", "COD 1.20.99", "", "99.99.99"})
+	shows("labels", {"123g 45s 67c", "1,234g", "5c", "2s 50c", "COD 1g 20s 99c", "", "99g 99s 99c"})
 	G.settings.separator:SetValue("space")
 	equal(G.money(2), "1 234g", "separator")
-	equal((G.MailFrame.title:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), "Inbox (6) - 1 357g 48s 22c", "title")
+	equal((G.MailFrame.title:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), "Inbox (7) - 1 457g 48s 21c", "title")
 	healthy(G)
 end)
 
 test("uses letters for money in colorblind mode", function()
 	local G = load_addon(function(G)
 		G.mails, G.colorblind = {{money = 1234567}}, true
+		G.GnomishInboxShrinkerDB = {moneyFormat = "coins"}
 	end)
 	G.open_mailbox()
 	equal(G.money(1), "123[g] 45[s] 67[c]", "text from GetMoneyString")
@@ -258,7 +259,7 @@ test("uses saved settings", function()
 	end)
 	G.open_mailbox()
 	equal(G.row(1).sender.text, "Bob|cff9d9d9d-Realm|r", "sender")
-	equal(G.GnomishInboxShrinkerDB.moneyFormat, "coins", "missing setting")
+	equal(G.GnomishInboxShrinkerDB.moneyFormat, "short", "missing setting")
 	healthy(G)
 end)
 

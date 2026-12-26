@@ -4,7 +4,7 @@ local L = LibStub("AceLocale-3.0"):GetLocale(myname)
 
 ns.defaults = {
 	rowSize = "small",
-	moneyFormat = "coins",
+	moneyFormat = "short",
 	separator = "comma",
 	grayOutRead = true,
 	abbreviate = true,
@@ -15,7 +15,7 @@ ns.defaults = {
 -- The money formats are shown as this amount in the dropdown. It's too small to
 -- have a separator, since that is a setting of its own.
 local SAMPLE_MONEY = 1234567
-local MONEY_FORMATS = {"coins", "rounded", "numbers", "labels"}
+local MONEY_FORMATS = {"coins", "short", "numbers", "labels"}
 
 local SAMPLE_NUMBER = 1234567
 local SEPARATORS = {"comma", "space"}
