@@ -9,7 +9,28 @@
 
 local myname, ns = ...
 
-local ICONSIZE, NUMROWS, ROW_HEIGHT = 17, 16, 20
+-- The rows always fill the same height, so larger rows means fewer of them.
+-- `step` is how far the scrollbar's arrows move, `wheel` is for the mouse wheel.
+local LIST_HEIGHT = 320
+local LAYOUTS = {
+	small = {
+		rows = 16, icon = 17, step = 9, wheel = 3, lines = 2,
+		font = "GameFontNormalSmall", moneyFont = "NumberFontNormal",
+	},
+	medium = {
+		rows = 11, icon = 24, step = 6, wheel = 2, lines = 2,
+		font = "GameFontNormalSmall2", moneyFont = "NumberFontNormal",
+	},
+	large = {
+		rows = 8, icon = 34, step = 4, wheel = 2, lines = 3,
+		font = "GameFontNormal", moneyFont = "NumberFontNormalLarge",
+	},
+}
+local MAX_ROWS = LAYOUTS.small.rows
+
+local function GetLayout()
+	return LAYOUTS[ns.GetOption("rowSize")] or LAYOUTS[ns.defaults.rowSize]
+end
 
 local BetterInbox = LibStub("AceAddon-3.0"):NewAddon(myname, "AceEvent-3.0", "AceHook-3.0")
 
@@ -21,32 +42,8 @@ local _,_,auction_sold    = (_G.AUCTION_SOLD_MAIL_SUBJECT or ""):find("([^:]+)")
 local _,_,auction_expired = (_G.AUCTION_EXPIRED_MAIL_SUBJECT or ""):find("([^:]+)")
 local _,_,auction_won     = (_G.AUCTION_WON_MAIL_SUBJECT or ""):find("([^:]+)")
 
-local coin_gold, coin_silver, coin_copper = CreateAtlasMarkup("auctionhouse-icon-coin-gold"), CreateAtlasMarkup("auctionhouse-icon-coin-silver"), CreateAtlasMarkup("auctionhouse-icon-coin-copper")
 local icon_ah = CreateAtlasMarkup("Auctioneer", 20, 20)
 local icon_ac = CreateAtlasMarkup("Professions-Crafting-Orders-Icon", 20, 20)
-
-local function GSC(money)
-	if not money then return end
-	if money < 100 then
-        money = money .. " " .. coin_copper
-    elseif money < 10000 then
-        local copper = money % 100
-        money = floor(money / 100) .. " " .. coin_silver
-        if copper > 0 then
-            money = money .. "  " .. copper .. " " .. coin_copper
-        end
-    elseif money < 1000000 then
-        local silver = floor((money % 10000) / 100)
-        money = floor(money / 100 / 100) .. " " .. coin_gold
-        if silver > 0 then
-            money = money .. "  " .. silver .. " " .. coin_silver
-        end
-    else
-        money = FormatLargeNumber(floor(money / 100 / 100)) .. " " .. coin_gold
-    end
-    return money
-end
-
 
 local function ShortTime(days, willDelete)
 	local timeleft
@@ -57,7 +54,7 @@ local function ShortTime(days, willDelete)
 	else
 		timeleft = math.floor(days*24*60).."m"
 	end
-	if willDelete then
+	if willDelete and ns.GetOption("expirationWarning") then
 		timeleft = format(delete_time_fmt,timeleft)
 	else
 		timeleft = format(return_time_fmt,timeleft)
@@ -80,9 +77,9 @@ end
 -- Everything the replacement needs from Blizzard's UI, as dotted global names.
 local REQUIRED = {
 	["function"] = {
-		"AutoLootMailItem", "FormatLargeNumber", "GameTooltip.SetInboxItem", "GameTooltip_AddMoneyLine",
-		"GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink", "GetInboxNumItems", "GetMoney",
-		"HideUIPanel", "InboxFrame.Update", "IsModifiedClick", "MailFrame.SetTitle",
+		"AutoLootMailItem", "BreakUpLargeNumbers", "GameTooltip.SetInboxItem", "GameTooltip_AddMoneyLine",
+		"GetCVarBool", "GetInboxHeaderInfo", "GetInboxItem", "GetInboxItemLink", "GetInboxNumItems",
+		"GetMoney", "GetMoneyString", "HideUIPanel", "InboxFrame.Update", "IsModifiedClick", "MailFrame.SetTitle",
 		"OpenMailFrame.SetPortraitToAsset", "OpenMailFrame.Update", "PlaySound", "ShowUIPanel",
 	},
 	["number"] = {"ATTACHMENTS_MAX_RECEIVE", "INBOXITEMS_TO_DISPLAY"},
@@ -117,6 +114,17 @@ local function FindMissing()
 	for i = 1, INBOXITEMS_TO_DISPLAY do
 		if not _G["MailItem"..i] then return "MailItem"..i end
 	end
+end
+
+
+function BetterInbox:OnInitialize()
+	-- The inbox works with the default options if this fails.
+	xpcall(ns.CreateSettingsPage, geterrorhandler(), function()
+		if self.inboxList then
+			self:ApplyLayout()
+			self:MAIL_INBOX_UPDATE()
+		end
+	end)
 end
 
 
@@ -197,10 +205,10 @@ function BetterInbox:MAIL_INBOX_UPDATE()
 
 	local txt = INBOX
 	if totalitems > numitems then
-		txt = txt .. " (".. FormatLargeNumber(numitems) .. "/".. FormatLargeNumber(totalitems) .. ")"
-	elseif numitems > 0 then txt = txt .. " (".. FormatLargeNumber(numitems) .. ")" end
-	if attachments > 0 then txt = txt .. " - ".. FormatLargeNumber(attachments) .. " Items" end
-	if cash > 0 then txt = txt .. " - ".. GSC(cash) end
+		txt = txt .. " (".. ns.BreakUpNumber(numitems) .. "/".. ns.BreakUpNumber(totalitems) .. ")"
+	elseif numitems > 0 then txt = txt .. " (".. ns.BreakUpNumber(numitems) .. ")" end
+	if attachments > 0 then txt = txt .. " - ".. ns.BreakUpNumber(attachments) .. " Items" end
+	if cash > 0 then txt = txt .. " - ".. ns.GetMoneyText(cash) end
 	if InboxFrame:IsShown() then MailFrame:SetTitle(txt) end
 
 	self:UpdateInboxScroll()
@@ -214,13 +222,28 @@ function BetterInbox:UpdateInboxScroll()
 		self.scroll:SetItemCount(numitems)
 		local offset = self.scroll:GetValue()
 
-		for i,row in pairs(rows) do
+		local visible, expireWidth = GetLayout().rows, 0
+		for i,row in ipairs(rows) do
 			local index = i + offset
-			if index <= numitems then row:Update(index)
+			if i <= visible and index <= numitems then
+				row:Update(index)
+				expireWidth = math.max(expireWidth, row.expire:GetStringWidth())
 			else row:Hide() end
+		end
+
+		-- Leave the same room for the time on every row, so the coins line up.
+		for _,row in ipairs(rows) do
+			row.money:SetPoint("RIGHT", -(expireWidth + 10), 0)
 		end
 		self:UpdatePortrait()
 	end
+end
+
+
+function BetterInbox:ApplyLayout()
+	local layout = GetLayout()
+	self.scroll:SetRows(layout.rows, layout.step)
+	for _,row in ipairs(rows) do row:SetLayout(layout) end
 end
 
 
@@ -238,10 +261,10 @@ function BetterInbox:SetupGUI()
 	f:Hide()
 	f:SetPoint("TOPLEFT", 7, -61)
 	f:SetPoint("TOPRIGHT", -13, -61)
-	f:SetHeight(NUMROWS * ROW_HEIGHT) -- Match the full height of the visible mail rows.
+	f:SetHeight(LIST_HEIGHT)
 
 
-	local scroll = ns.tekScrollBar(f, 2, 9, NUMROWS)
+	local scroll = ns.tekScrollBar(f, 2)
 	self.scroll = scroll
 	function scroll.OnValueChanged(self, value)
 		BetterInbox:UpdateInboxScroll()
@@ -249,7 +272,7 @@ function BetterInbox:SetupGUI()
 
 	f:EnableMouseWheel(true)
 	f:SetScript("OnMouseWheel", function(self, val)
-		scroll:SetValue(scroll:GetValue() - val*3)
+		scroll:SetValue(scroll:GetValue() - val * GetLayout().wheel)
 	end)
 
 
@@ -328,12 +351,11 @@ function BetterInbox:SetupGUI()
 		local sender, isAH = (sender or "|cff9d9d9dUnknown|r"):gsub("Auction House", "AH")
 		sender = sender:gsub("Artisan's Consortium", icon_ac)
 		isAH = isAH > 0
+		if ns.GetOption("showRealm") and (senderRealm or "") ~= "" then
+			sender = sender .. "|cff9d9d9d-" .. senderRealm .. "|r"
+		end
 		self.sender:SetText(sender)
-		self.money:SetText(
-			money > 0 and GSC(money)
-			or CODAmount > 0 and ("|cffff0000COD (".. GSC(CODAmount).. "|cffff0000)")
-			or ""
-		)
+		self.money:SetMoney(money > 0 and money or CODAmount, money <= 0)
 
 		-- Format expiration time
 		self.expire:SetText(
@@ -374,13 +396,23 @@ function BetterInbox:SetupGUI()
 	end
 
 
+	local function SetLayout(self, layout)
+		self:SetHeight(LIST_HEIGHT / layout.rows)
+		self.icon:SetSize(layout.icon, layout.icon)
+		self.sender:SetFontObject(layout.font)
+		self.subject:SetFontObject(layout.font)
+		self.subject:SetMaxLines(layout.lines)
+		self.expire:SetFontObject(layout.font)
+		self.money:SetFont(layout.moneyFont)
+	end
+
+
 	local function cfs(parent, font)
 		return parent:CreateFontString(nil, "BACKGROUND", font)
 	end
 
-	for i=1,NUMROWS do
+	for i=1,MAX_ROWS do
 		local row = CreateFrame("CheckButton", nil, f)
-		row:SetHeight(ROW_HEIGHT)
 
 		row:SetHighlightTexture("Interface\\HelpFrame\\HelpFrameButton-Highlight")
 		row:GetHighlightTexture():SetTexCoord(0, 1, 0, 0.578125)
@@ -398,26 +430,24 @@ function BetterInbox:SetupGUI()
 		row:SetScript("OnEnter", OnEnter)
 		row:SetScript("OnLeave", OnLeave)
 		row.Update = Update
+		row.SetLayout = SetLayout
 
 		local icon = row:CreateTexture(nil, "ARTWORK")
-		icon:SetWidth(ICONSIZE)
-		icon:SetHeight(ICONSIZE)
 		icon:SetPoint("LEFT", 4, 0)
 		row.icon = icon
 
-		local sender = cfs(row, "GameFontHighlightSmall")
+		local sender = cfs(row, "GameFontNormalSmall")
 		sender:SetPoint("LEFT", icon, "RIGHT", 6, 0)
 		row.sender = sender
 
-		local expire = cfs(row, "GameFontHighlightSmallRight")
+		local expire = cfs(row, "GameFontNormalSmall")
 		expire:SetPoint("RIGHT", -4, 0)
 		row.expire = expire
 
-		local money = cfs(row, "GameFontHighlightSmall")
-		money:SetPoint("RIGHT", expire, "LEFT", -3, 0)
+		local money = ns.NewMoneyFrame(row, "NumberFontNormal")
 		row.money = money
 
-		local subject = cfs(row, "GameFontHighlightSmall")
+		local subject = cfs(row, "GameFontNormalSmall")
 		subject:SetPoint("LEFT", sender, "RIGHT", 6, 0)
 		subject:SetPoint("RIGHT", money, "LEFT", -6, 0)
 		subject:SetJustifyH("LEFT")
@@ -426,6 +456,7 @@ function BetterInbox:SetupGUI()
 		rows[i] = row
 	end
 
+	self:ApplyLayout()
 	scroll:SetItemCount(GetInboxNumItems())
 	scroll:SetValue(0)
 

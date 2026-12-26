@@ -19,6 +19,8 @@
 ## Category-zhCN: 用户界面
 ## Category-zhTW: 使用者介面
 
+## SavedVariables: GnomishInboxShrinkerDB
+
 ## LoadManagers: AddonLoader
 ## X-LoadOn-Mailbox: true
 
@@ -27,4 +29,6 @@ tekScrollBar.lua
 
 locale\enUS.lua
 
+Options.lua
+Money.lua
 GnomishInboxShrinker.lua

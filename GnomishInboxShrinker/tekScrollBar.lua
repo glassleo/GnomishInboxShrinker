@@ -1,12 +1,13 @@
 local myname, ns = ...
 
 -- Adapt Retail's native percentage-based scrollbar to integer mail offsets.
-function ns.tekScrollBar(parent, offset, step, visibleRows)
+function ns.tekScrollBar(parent, offset)
 	local f = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
 	f:SetPoint("TOPRIGHT", -(offset or 0), -2)
 	f:SetPoint("BOTTOMRIGHT", -(offset or 0), 2)
 
 	local itemCount, maxOffset, lastOffset = nil, 0, 0
+	local step, visibleRows = 1, 1
 	local updatingRange = false
 
 	function f:GetValue()
@@ -19,8 +20,17 @@ function ns.tekScrollBar(parent, offset, step, visibleRows)
 	end
 
 	function f:SetItemCount(count)
-		if itemCount == count then return end
+		if itemCount ~= count then self:UpdateRange(count) end
+	end
 
+	-- The number of rows in view, and how many the arrows move.
+	function f:SetRows(newVisibleRows, newStep)
+		if visibleRows == newVisibleRows and step == newStep then return end
+		visibleRows, step = newVisibleRows, newStep
+		if itemCount then self:UpdateRange(itemCount) end
+	end
+
+	function f:UpdateRange(count)
 		local previousOffset = self:GetValue()
 		itemCount = count
 		maxOffset = math.max(0, count - visibleRows)
